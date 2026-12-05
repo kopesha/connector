@@ -109,6 +109,12 @@ npm run reconcile -- --format csv --out report.csv
 npm run reconcile -- --format json
 ```
 
+With `ADMIN_TOKEN` set, send it as a bearer token to use `GET /admin/exceptions`
+and `GET /admin/exceptions/:id`. Resolve an exception with
+`POST /admin/exceptions/:id/resolve` and JSON `{ "actor": "operator", "note": "reason" }`.
+`POST /admin/repayments/:id/retry` and `POST /admin/payouts/:id/retry` refuse
+completed work and use the same guards as the retry command.
+
 It takes the same environment as the connector, but only needs the treasury's *public* address
 (`TREASURY_ADDRESS`, or it derives it from `TREASURY_SECRET`), and `RECONCILE_GL_CODE` for the Fineract GL
 account that stands for the treasury (default `11000`). The exit code is 0 when everything matches, 1 when

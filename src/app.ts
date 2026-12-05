@@ -3,11 +3,13 @@ import Fastify from "fastify";
 import type { Pool } from "./db/pool.js";
 import { makeReqSerializer } from "./logging.js";
 import { fineractWebhook } from "./webhooks/fineract.js";
+import { adminExceptions } from "./admin/exceptions.js";
 
 export interface AppOptions {
   /** send logs here instead of stdout, for tests */
   logStream?: Writable;
   webhook?: { pool: Pool; secret: string; tenant: string; onAccepted?: () => void };
+  admin?: { pool: Pool; token: string };
 }
 
 export function buildApp(opts: AppOptions = {}) {
@@ -27,6 +29,7 @@ export function buildApp(opts: AppOptions = {}) {
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "not found" }));
 
   if (opts.webhook) app.register(fineractWebhook, opts.webhook);
+  if (opts.admin?.token) app.register(adminExceptions, opts.admin);
 
   return app;
 }

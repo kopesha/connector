@@ -34,6 +34,7 @@ const schema = z.object({
   REPAYMENT_START_FROM: z.enum(["now", "beginning"]).default("now"),
 
   WEBHOOK_SECRET: z.string().regex(/^[A-Za-z0-9_-]{16,}$/, "must be 16+ characters of letters, digits, _ or -"),
+  ADMIN_TOKEN: z.string().min(1).optional(),
 });
 
 export type Config = {
@@ -54,6 +55,7 @@ export type Config = {
   };
   repayments: { pollSeconds: number; startFrom: "now" | "beginning" };
   webhookSecret: string;
+  adminToken?: string;
 };
 
 export class ConfigError extends Error {
@@ -89,6 +91,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     repayments: { pollSeconds: e.REPAYMENT_POLL_SECONDS, startFrom: e.REPAYMENT_START_FROM },
     webhookSecret: e.WEBHOOK_SECRET,
+    ...(e.ADMIN_TOKEN ? { adminToken: e.ADMIN_TOKEN } : {}),
   };
 }
 

@@ -55,6 +55,7 @@ const dispatcher = createDispatcher({
 });
 
 const app = buildApp({
+  ...(config.adminToken ? { admin: { pool, token: config.adminToken } } : {}),
   webhook: {
     pool,
     secret: config.webhookSecret,

@@ -107,6 +107,7 @@ Fineract has no USDC currency, so loans are booked in USD at 1 to 1.
 npm run reconcile                              # readable summary
 npm run reconcile -- --format csv --out report.csv
 npm run reconcile -- --format json
+npm run reconcile -- --format html --out report.html # add --explorer-url to use another transaction explorer
 ```
 
 It takes the same environment as the connector, but only needs the treasury's *public* address

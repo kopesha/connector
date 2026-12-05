@@ -11,6 +11,22 @@ export function toJson(report: Report, meta: ReportMeta): string {
   return JSON.stringify({ generatedAt: meta.generatedAt, treasury: meta.treasury, glAccount: meta.glAccount, ignoredTopups: meta.ignoredTopups, ...report }, null, 2) + "\n";
 }
 
+const html = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** An offline report; external values are text, never markup. */
+export function toHtml(report: Report, meta: ReportMeta, explorerBase = "https://stellar.expert/explorer/testnet/tx"): string {
+  let base: URL;
+  try { base = new URL(explorerBase); } catch { throw new Error("Invalid explorer base URL"); }
+  if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error("Invalid explorer base URL");
+  const txBase = base.toString().replace(/\/+$/, "");
+  const counts = Object.entries(report.summary.byStatus).map(([status, count]) => `<li>${html(status)}: ${html(count)}</li>`).join("");
+  const rows = report.items.filter((i) => i.status !== "matched").map((i) => {
+    const tx = i.stellar ? `<a rel="noreferrer" href="${html(`${txBase}/${encodeURIComponent(i.stellar.txHash)}`)}">${html(i.stellar.txHash)}</a>` : "";
+    return `<tr><td>${html(i.status)}</td><td>${html(i.kind)}</td><td>${html(i.loanId)}</td><td>${html(i.fineract?.transactionId)}</td><td>${html(i.fineract?.amount)}</td><td>${html(i.fineract?.date)}</td><td>${html(i.fineract?.externalId)}</td><td>${tx}</td><td>${html(i.stellar?.amount)}</td><td>${html(i.stellar?.counterparty)}</td><td>${html(i.note)}</td></tr>`;
+  }).join("");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reconciliation report</title><style>body{font:16px system-ui,sans-serif;margin:2rem;color:#17202a}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:.5rem;text-align:left;overflow-wrap:anywhere}.table{overflow-x:auto}</style></head><body><h1>Reconciliation report</h1><p>Treasury: ${html(meta.treasury)}<br>Account: ${html(meta.glAccount.code)} ${html(meta.glAccount.name)}<br>Generated: ${html(meta.generatedAt)}</p><h2>Summary</h2><ul>${counts}</ul><p>Total: ${html(report.summary.total)}; matched in: ${html(report.summary.matchedIn)}; matched out: ${html(report.summary.matchedOut)}; unmatched Fineract: ${html(report.summary.unmatchedFineract)}; unmatched Stellar: ${html(report.summary.unmatchedStellar)}; ignored topups: ${html(meta.ignoredTopups)}</p><h2>Problems</h2><div class="table"><table><thead><tr><th>Status</th><th>Kind</th><th>Loan</th><th>Fineract transaction</th><th>Fineract amount</th><th>Date</th><th>External ID</th><th>Stellar transaction</th><th>Stellar amount</th><th>Counterparty</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table></div></body></html>\n`;
+}
+
 const COLUMNS = [
   "status",
   "kind",

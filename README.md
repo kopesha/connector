@@ -197,6 +197,11 @@ There is no screen for any of this yet, see [CONTRIBUTING](CONTRIBUTING.md) for 
 
 ## Limits
 
+- Fineract provides a distinct `recoverypayment` transaction for payments after a write-off
+  ([API documentation](https://fineract.apache.org/docs/legacy/index.html)). The connector's
+  normal repayment poster does not yet issue recovery payments; operators must handle these
+  payments in Fineract and reconcile them rather than assuming they were automatically booked.
+
 Worth knowing before you rely on it:
 
 - One treasury account and one currency (USD in Fineract, USDC on Stellar).

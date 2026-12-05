@@ -8,6 +8,7 @@ import { createPool } from "./db/pool.js";
 import { createDispatcher } from "./events/dispatcher.js";
 import { createApprovedHandler } from "./handlers/approved.js";
 import { createDisbursedHandler } from "./handlers/disbursed.js";
+import { createWriteOffHandler } from "./handlers/writeoff.js";
 import { createLoop } from "./loop.js";
 import { postRepayments } from "./post-repayments.js";
 import { pollRepayments } from "./repayments.js";
@@ -50,6 +51,7 @@ const dispatcher = createDispatcher({
   handlers: {
     "LOAN:APPROVE": createApprovedHandler(loanDeps),
     "LOAN:DISBURSE": createDisbursedHandler(payoutDeps),
+    "LOAN:WRITEOFF": createWriteOffHandler({ pool, fineract }),
   },
   log: (msg, extra) => app.log.warn(extra ?? {}, msg),
 });

@@ -88,6 +88,13 @@ describe("toJson", () => {
   });
 });
 
+it("includes the requested period in text, CSV and JSON", () => {
+  const dated = { ...meta, range: { from: "2026-12-01", to: "2026-12-31" } };
+  expect(toText(report, dated)).toContain("UTC range: 2026-12-01 to 2026-12-31");
+  expect(toCsv(report, dated)).toContain("2026-12-01,2026-12-31");
+  expect(JSON.parse(toJson(report, dated)).range).toEqual(dated.range);
+});
+
 describe("loadReconcileConfig", () => {
   const issuer = Keypair.random().publicKey();
   const base = { DATABASE_URL: "postgres://x", USDC_ISSUER: issuer };
@@ -118,5 +125,11 @@ describe("loadReconcileConfig", () => {
 
   it("rejects a bad issuer", () => {
     expect(() => loadReconcileConfig({ ...base, USDC_ISSUER: "GNOPE", TREASURY_ADDRESS: Keypair.random().publicKey() })).toThrow(ConfigError);
+  });
+
+  it("rejects invalid and reversed periods", () => {
+    const env = { ...base, TREASURY_ADDRESS: Keypair.random().publicKey() };
+    expect(() => loadReconcileConfig(env, { from: "2026-02-30" })).toThrow(ConfigError);
+    expect(() => loadReconcileConfig(env, { from: "2026-12-02", to: "2026-12-01" })).toThrow(ConfigError);
   });
 });

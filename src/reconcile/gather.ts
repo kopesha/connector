@@ -12,6 +12,8 @@ export interface GatherDeps {
   usdc: Asset;
   /** code of the GL account that stands for the Stellar treasury in Fineract's books */
   glCode: string;
+  /** Matching needs both sides even when one lies outside the requested range. */
+  range?: { from?: string; to?: string };
 }
 
 export interface Gathered {
@@ -19,6 +21,7 @@ export interface Gathered {
   glAccount: { id: number; code: string; name: string };
   /** USDC the issuer sent the treasury to fund it, not a loan movement so it is left out */
   ignoredTopups: number;
+  range?: { from?: string; to?: string };
 }
 
 const stroopsOf = (e: JournalEntry) => toStroops(e.amount);
@@ -117,5 +120,5 @@ export async function gather(d: GatherDeps): Promise<Gathered> {
     status: r.status,
   }));
 
-  return { input: { fineract, stellar, payouts, repayments }, glAccount: { id: gl.id, code: gl.glCode, name: gl.name }, ignoredTopups };
+  return { input: { fineract, stellar, payouts, repayments }, glAccount: { id: gl.id, code: gl.glCode, name: gl.name }, ignoredTopups, ...(d.range ? { range: d.range } : {}) };
 }

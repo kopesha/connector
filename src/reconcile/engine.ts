@@ -35,7 +35,7 @@ const kindOf = (m: FineractMovement): Kind => (m.loanId === undefined ? "other" 
  * A repayment matches by the operation id the connector put in its external id, a disbursement
  * through the connector's payout record. Anything left over on either side is a discrepancy.
  */
-export function reconcile(input: ReconcileInput): Report {
+export function reconcile(input: ReconcileInput, range?: { from?: string; to?: string }): Report {
   const byOperation = new Map(input.stellar.map((s) => [s.operationId, s]));
   const used = new Set<string>();
   const items: ReportItem[] = [];
@@ -110,7 +110,11 @@ export function reconcile(input: ReconcileInput): Report {
     items.push({ status: "missing_in_fineract", kind, ...(loanId !== undefined ? { loanId } : {}), stellar: stellarSide(s), note });
   }
 
-  return { summary: summarise(items), items };
+  // Match against complete history first: a pair crossing a boundary remains a pair.
+  // Include a pair when either side falls within the inclusive UTC date range.
+  const within = (date: string) => (!range?.from || date >= range.from) && (!range?.to || date <= range.to);
+  const selected = range ? items.filter((i) => (i.fineract && within(i.fineract.date)) || (i.stellar && within(i.stellar.paidAt.slice(0, 10)))) : items;
+  return { summary: summarise(selected), items: selected };
 }
 
 const toStroopsFromAmount = (a: string) => BigInt(a.replace(".", ""));

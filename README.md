@@ -107,7 +107,12 @@ Fineract has no USDC currency, so loans are booked in USD at 1 to 1.
 npm run reconcile                              # readable summary
 npm run reconcile -- --format csv --out report.csv
 npm run reconcile -- --format json
+npm run reconcile -- --from 2026-12-01 --to 2026-12-31
 ```
+
+Reconciliation dates are inclusive UTC calendar days. Matching uses the complete history first;
+when either side of a matched pair is in the range, both sides appear together, even if the other
+side falls outside the range. This avoids treating a payment booked the next day as missing.
 
 It takes the same environment as the connector, but only needs the treasury's *public* address
 (`TREASURY_ADDRESS`, or it derives it from `TREASURY_SECRET`), and `RECONCILE_GL_CODE` for the Fineract GL

@@ -5,10 +5,11 @@ export interface ReportMeta {
   treasury: string;
   glAccount: { id: number; code: string; name: string };
   ignoredTopups: number;
+  range?: { from?: string; to?: string };
 }
 
 export function toJson(report: Report, meta: ReportMeta): string {
-  return JSON.stringify({ generatedAt: meta.generatedAt, treasury: meta.treasury, glAccount: meta.glAccount, ignoredTopups: meta.ignoredTopups, ...report }, null, 2) + "\n";
+  return JSON.stringify({ generatedAt: meta.generatedAt, treasury: meta.treasury, glAccount: meta.glAccount, ignoredTopups: meta.ignoredTopups, ...(meta.range ? { range: meta.range } : {}), ...report }, null, 2) + "\n";
 }
 
 const COLUMNS = [
@@ -53,8 +54,9 @@ const row = (i: ReportItem) => [
   i.note,
 ];
 
-export function toCsv(report: Report): string {
-  return [COLUMNS.join(","), ...report.items.map((i) => row(i).map(csvCell).join(","))].join("\n") + "\n";
+export function toCsv(report: Report, meta?: ReportMeta): string {
+  const range = meta?.range;
+  return [[...COLUMNS, ...(range ? ["range_from", "range_to"] : [])].join(","), ...report.items.map((i) => [...row(i), ...(range ? [range.from, range.to] : [])].map(csvCell).join(","))].join("\n") + "\n";
 }
 
 const LABEL: Record<string, string> = {
@@ -71,6 +73,7 @@ export function toText(report: Report, meta: ReportMeta): string {
   const lines = [
     `Reconciliation of ${meta.treasury}`,
     `Fineract account ${meta.glAccount.code} ${meta.glAccount.name}, ${meta.generatedAt}`,
+    ...(meta.range ? [`UTC range: ${meta.range.from ?? "beginning"} to ${meta.range.to ?? "present"}`] : []),
     "",
     ...Object.entries(s.byStatus).map(([k, n]) => `  ${(LABEL[k] ?? k).padEnd(30)} ${n}`),
     "",

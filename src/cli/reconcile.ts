@@ -18,7 +18,7 @@ import { gather } from "../reconcile/gather.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
-const { values } = parseArgs({ options: { format: { type: "string", default: "text" }, out: { type: "string" } } });
+const { values } = parseArgs({ options: { format: { type: "string", default: "text" }, out: { type: "string" }, from: { type: "string" }, to: { type: "string" } } });
 if (!["text", "json", "csv"].includes(values.format!)) {
   console.error("--format must be text, json or csv");
   process.exit(2);
@@ -26,7 +26,7 @@ if (!["text", "json", "csv"].includes(values.format!)) {
 
 let config;
 try {
-  config = loadReconcileConfig();
+  config = loadReconcileConfig(process.env, { from: values.from, to: values.to });
 } catch (e) {
   console.error(e instanceof ConfigError ? e.message : e);
   process.exit(2);
@@ -41,10 +41,11 @@ try {
     treasury: config.treasury,
     usdc: new Asset(config.stellar.usdc.code, config.stellar.usdc.issuer),
     glCode: config.glCode,
+    range: config.range,
   });
-  const report = reconcile(g.input);
-  const meta: ReportMeta = { generatedAt: new Date().toISOString(), treasury: config.treasury, glAccount: g.glAccount, ignoredTopups: g.ignoredTopups };
-  const text = values.format === "json" ? toJson(report, meta) : values.format === "csv" ? toCsv(report) : toText(report, meta);
+  const report = reconcile(g.input, g.range);
+  const meta: ReportMeta = { generatedAt: new Date().toISOString(), treasury: config.treasury, glAccount: g.glAccount, ignoredTopups: g.ignoredTopups, ...(g.range ? { range: g.range } : {}) };
+  const text = values.format === "json" ? toJson(report, meta) : values.format === "csv" ? toCsv(report, meta) : toText(report, meta);
 
   if (values.out) {
     writeFileSync(values.out, text);

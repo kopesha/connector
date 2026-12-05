@@ -48,6 +48,18 @@ const stellarOut = (op: string, tx: string, o: Partial<StellarMovement> = {}): S
 const run = (o: Partial<ReconcileInput>) => reconcile({ fineract: [], stellar: [], payouts: [], repayments: [], ...o });
 const statuses = (o: Partial<ReconcileInput>) => run(o).items.map((i) => i.status);
 
+it("includes boundary-crossing pairs and excludes movements entirely outside the range", () => {
+  const input: ReconcileInput = {
+    fineract: [inFineract({ loanTransactionId: 1, date: "2026-12-01", externalId: "stellar-edge" }), inFineract({ loanTransactionId: 2, date: "2026-11-01" })],
+    stellar: [stellarIn("edge", { paidAt: new Date("2026-11-30T23:59:59Z") })], payouts: [], repayments: [],
+  };
+  const report = reconcile(input, { from: "2026-12-01", to: "2026-12-31" });
+  expect(report.items).toHaveLength(1);
+  expect(report.items[0]).toMatchObject({ status: "matched", stellar: { operationId: "edge" } });
+  expect(report.summary.byStatus.matched).toBe(1);
+  expect(reconcile(input, { from: "2027-01-01" }).items).toEqual([]);
+});
+
 describe("amounts", () => {
   it("round trips through stroops exactly", () => {
     for (const a of ["0.0000001", "5.0000000", "12345.6789012", "100.2500000"]) expect(fromStroops(toStroops(a))).toBe(a);

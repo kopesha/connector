@@ -17,6 +17,7 @@ const schema = z
     FINERACT_USER: z.string().min(1).default("mifos"),
     FINERACT_PASSWORD: z.string().min(1).default("password"),
     RECONCILE_GL_CODE: z.string().min(1).default("11000"),
+    RECONCILE_ALERT_URL: z.url({ protocol: /^https?$/ }).optional(),
   })
   .refine((e) => e.TREASURY_ADDRESS || e.TREASURY_SECRET, { message: "set TREASURY_ADDRESS (or TREASURY_SECRET)", path: ["TREASURY_ADDRESS"] });
 
@@ -24,6 +25,7 @@ export interface ReconcileConfig {
   databaseUrl: string;
   treasury: string;
   glCode: string;
+  alertUrl?: string;
   stellar: { horizonUrl: string; passphrase: string; usdc: { code: string; issuer: string } };
   fineract: { baseUrl: string; tenant: string; user: string; password: string };
 }
@@ -40,6 +42,7 @@ export function loadReconcileConfig(env: NodeJS.ProcessEnv = process.env): Recon
     databaseUrl: e.DATABASE_URL,
     treasury: e.TREASURY_ADDRESS ?? Keypair.fromSecret(e.TREASURY_SECRET!).publicKey(),
     glCode: e.RECONCILE_GL_CODE,
+    ...(e.RECONCILE_ALERT_URL ? { alertUrl: e.RECONCILE_ALERT_URL } : {}),
     stellar: { horizonUrl: e.HORIZON_URL ?? net.horizonUrl, passphrase: net.passphrase, usdc: { code: e.USDC_CODE, issuer: e.USDC_ISSUER } },
     fineract: { baseUrl: e.FINERACT_BASE_URL.replace(/\/+$/, ""), tenant: e.FINERACT_TENANT, user: e.FINERACT_USER, password: e.FINERACT_PASSWORD },
   };

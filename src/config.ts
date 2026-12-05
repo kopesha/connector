@@ -34,6 +34,11 @@ const schema = z.object({
   REPAYMENT_START_FROM: z.enum(["now", "beginning"]).default("now"),
 
   WEBHOOK_SECRET: z.string().regex(/^[A-Za-z0-9_-]{16,}$/, "must be 16+ characters of letters, digits, _ or -"),
+  ADMIN_TOKEN: z.string().min(1).optional(),
+  RECONCILE_EVERY_MINUTES: z.coerce.number().int().min(0).max(525600).default(0),
+  RECONCILE_RETENTION_DAYS: z.coerce.number().int().min(1).max(36500).default(90),
+  RECONCILE_GL_CODE: z.string().min(1).default("11000"),
+  RECONCILE_ALERT_URL: z.url({ protocol: /^https?$/ }).optional(),
 });
 
 export type Config = {
@@ -54,6 +59,8 @@ export type Config = {
   };
   repayments: { pollSeconds: number; startFrom: "now" | "beginning" };
   webhookSecret: string;
+  adminToken?: string;
+  reconciliation: { everyMinutes: number; retentionDays: number; glCode: string; alertUrl?: string };
 };
 
 export class ConfigError extends Error {
@@ -89,6 +96,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     repayments: { pollSeconds: e.REPAYMENT_POLL_SECONDS, startFrom: e.REPAYMENT_START_FROM },
     webhookSecret: e.WEBHOOK_SECRET,
+    ...(e.ADMIN_TOKEN ? { adminToken: e.ADMIN_TOKEN } : {}),
+    reconciliation: { everyMinutes: e.RECONCILE_EVERY_MINUTES, retentionDays: e.RECONCILE_RETENTION_DAYS, glCode: e.RECONCILE_GL_CODE, ...(e.RECONCILE_ALERT_URL ? { alertUrl: e.RECONCILE_ALERT_URL } : {}) },
   };
 }
 

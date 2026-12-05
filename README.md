@@ -109,6 +109,13 @@ npm run reconcile -- --format csv --out report.csv
 npm run reconcile -- --format json
 ```
 
+Set `RECONCILE_EVERY_MINUTES` to a positive interval to store reconciliation runs automatically.
+`RECONCILE_RETENTION_DAYS` controls pruning (default 90 days), and `RECONCILE_GL_CODE`
+chooses the treasury GL account. Set `ADMIN_TOKEN` to enable the authenticated
+`GET /admin/reconciliation/latest` endpoint; send it as a bearer token.
+Set `RECONCILE_ALERT_URL` to receive a JSON alert for discrepancies in scheduled runs.
+Use `npm run reconcile -- --alert` to send an alert from a manual run as well.
+
 It takes the same environment as the connector, but only needs the treasury's *public* address
 (`TREASURY_ADDRESS`, or it derives it from `TREASURY_SECRET`), and `RECONCILE_GL_CODE` for the Fineract GL
 account that stands for the treasury (default `11000`). The exit code is 0 when everything matches, 1 when

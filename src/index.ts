@@ -11,6 +11,10 @@ import { createDisbursedHandler } from "./handlers/disbursed.js";
 import { createLoop } from "./loop.js";
 import { postRepayments } from "./post-repayments.js";
 import { pollRepayments } from "./repayments.js";
+import { gather } from "./reconcile/gather.js";
+import { reconcile } from "./reconcile/engine.js";
+import { storeReconciliationRun } from "./reconcile/schedule.js";
+import { sendReconcileAlert } from "./reconcile/alert.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -55,6 +59,7 @@ const dispatcher = createDispatcher({
 });
 
 const app = buildApp({
+  ...(config.adminToken ? { admin: { pool, token: config.adminToken } } : {}),
   webhook: {
     pool,
     secret: config.webhookSecret,
@@ -71,8 +76,20 @@ const repayments = createLoop(
   (e) => app.log.error(e, "repayment poll failed"),
 );
 
+const reconciliation = config.reconciliation.everyMinutes ? createLoop(
+  () => storeReconciliationRun(pool, async () => {
+    const result = await gather({ pool, fineract, stellar, treasury, usdc: loanDeps.usdc, glCode: config.reconciliation.glCode });
+    const report = reconcile(result.input);
+    await sendReconcileAlert(report, config.reconciliation.alertUrl, { log: (message) => app.log.warn(message) });
+    return report;
+  }, config.reconciliation.retentionDays),
+  config.reconciliation.everyMinutes * 60_000,
+  () => app.log.error("scheduled reconciliation could not store its result"),
+) : undefined;
+
 app.addHook("onClose", async () => {
   await repayments.stop();
+  await reconciliation?.stop();
   await dispatcher.stop();
   await pool.end();
 });
@@ -80,6 +97,7 @@ app.addHook("onClose", async () => {
 app.log.info({ ...describeConfig(config), treasury }, "starting kopesha connector");
 dispatcher.start();
 repayments.start();
+reconciliation?.start();
 
 app.listen({ port: config.port, host: "0.0.0.0" }).catch((err) => {
   app.log.error(err);

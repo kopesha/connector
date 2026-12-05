@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Exceptions</title>
+<style nonce="__NONCE__">body{font:16px system-ui,sans-serif;max-width:60rem;margin:auto;padding:1rem;color:#17202a}label{display:block;margin:.6rem 0}input,button,textarea{font:inherit;padding:.45rem;max-width:100%}button{margin:.25rem}article{border:1px solid #aaa;border-radius:.4rem;padding:1rem;margin:1rem 0;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #175bd3}</style></head>
+<body><h1>Exceptions</h1><form id="login"><label>Admin token <input id="token" type="password" autocomplete="off" required></label><button>Load exceptions</button></form><p id="message" role="status" aria-live="polite"></p><main id="results"></main>
+<script nonce="__NONCE__">
+(() => {
+  let token = '';
+  const message = document.getElementById('message'), results = document.getElementById('results');
+  const request = async (path, options = {}) => {
+    const response = await fetch(path, { ...options, headers: { Authorization: 'Bearer ' + token, ...(options.body ? { 'Content-Type': 'application/json' } : {}) } });
+    if (!response.ok) throw new Error(response.status === 401 ? 'Invalid token' : 'Request failed (' + response.status + ')');
+    return response.json();
+  };
+  const element = (tag, value) => { const node = document.createElement(tag); node.textContent = value; return node; };
+  const load = async () => {
+    results.replaceChildren();
+    let cursor;
+    do {
+      const data = await request('/admin/exceptions?limit=100' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+      for (const item of data.items) {
+        const card = document.createElement('article');
+        card.append(element('h2', item.kind), element('p', 'Loan: ' + (item.fineract_loan_id ?? '—') + ' · Created: ' + item.created_at), element('pre', JSON.stringify(item.detail, null, 2)));
+        const actorLabel = element('label', 'Operator name '), actor = document.createElement('input');
+        actorLabel.append(actor);
+        const noteLabel = element('label', 'Resolution note '), note = document.createElement('textarea');
+        noteLabel.append(note); card.append(actorLabel, noteLabel);
+        const action = (label, handler) => { const button = element('button', label); button.type = 'button'; button.addEventListener('click', async () => { button.disabled = true; try { await handler(); message.textContent = 'Action completed'; await load(); } catch (error) { message.textContent = error.message; } finally { button.disabled = false; } }); card.append(button); };
+        action('Resolve', () => request('/admin/exceptions/' + encodeURIComponent(item.id) + '/resolve', { method: 'POST', body: JSON.stringify({ actor: actor.value, note: note.value }) }));
+        if (item.repayment_id) action('Retry repayment', () => request('/admin/repayments/' + encodeURIComponent(item.repayment_id) + '/retry', { method: 'POST' }));
+        if (item.payout_id) action('Retry payout', () => request('/admin/payouts/' + encodeURIComponent(item.payout_id) + '/retry', { method: 'POST' }));
+        results.append(card);
+      }
+      cursor = data.nextCursor;
+    } while (cursor);
+    if (!results.childNodes.length) results.append(element('p', 'No open exceptions.'));
+  };
+  document.getElementById('login').addEventListener('submit', async (event) => { event.preventDefault(); const field = document.getElementById('token'); token = field.value; field.value = ''; message.textContent = 'Loading…'; try { await load(); message.textContent = 'Exceptions loaded'; } catch (error) { token = ''; message.textContent = error.message; } });
+})();
+</script></body></html>

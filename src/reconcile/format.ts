@@ -7,6 +7,11 @@ export interface ReportMeta {
   ignoredTopups: number;
 }
 
+/** Keep the original summary while omitting successfully matched movements. */
+export function onlyProblems(report: Report): Report {
+  return { ...report, items: report.items.filter((item) => item.status !== "matched") };
+}
+
 export function toJson(report: Report, meta: ReportMeta): string {
   return JSON.stringify({ generatedAt: meta.generatedAt, treasury: meta.treasury, glAccount: meta.glAccount, ignoredTopups: meta.ignoredTopups, ...report }, null, 2) + "\n";
 }

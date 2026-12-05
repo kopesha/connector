@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "migrate": "tsx scripts/migrate.ts",
-    "reconcile": "tsx src/cli/reconcile.ts"
+    "reconcile": "tsx src/cli/reconcile.ts",
+    "retry": "tsx src/cli/retry.ts"
   },
   "dependencies": {
     "@kopesha/fineract": "git+https://github.com/kopesha/fineract.git#v0.1.0",

@@ -107,6 +107,9 @@ Fineract has no USDC currency, so loans are booked in USD at 1 to 1.
 npm run reconcile                              # readable summary
 npm run reconcile -- --format csv --out report.csv
 npm run reconcile -- --format json
+npm run reconcile -- --format json --only-problems # omit matched movements, retain full summary
+npm run retry -- repayment 42                   # requeue a failed repayment
+npm run retry -- payout 7                       # wake a deferred failed payout
 ```
 
 It takes the same environment as the connector, but only needs the treasury's *public* address
@@ -202,7 +205,6 @@ Worth knowing before you rely on it:
 - One treasury account and one currency (USD in Fineract, USDC on Stellar).
 - Run one instance. It has not been tested with several.
 - Repayment amounts must be exact in the loan currency's decimals, otherwise they are parked.
-- The loan's status is not set to closed when it is fully repaid.
 - `REPAYMENT` and `WRITEOFF` webhooks are stored and ignored. Repayments come from Stellar, and Fineract's
   repayment webhook can arrive without a loan id.
 - Savings accounts, write-offs and fiat cash-out through an anchor are not built.

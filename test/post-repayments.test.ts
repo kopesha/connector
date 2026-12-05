@@ -1,6 +1,7 @@
 import { FineractError } from "@kopesha/fineract";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { exactAmount, externalIdFor, postRepayments, type PostDeps } from "../src/post-repayments.js";
+import { retryRepayment } from "../src/ops/retry.js";
 import { TEST_DATABASE_URL, createTestDb } from "./helpers/db.js";
 
 const G = "G" + "A".repeat(55);
@@ -83,6 +84,39 @@ describe.skipIf(!TEST_DATABASE_URL)("posting repayments to Fineract", () => {
     await postRepayments(d);
     expect(await postRepayments(d)).toBe(0);
     expect(fineract.repayLoan).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["disbursed", true, "closed"],
+    ["disbursed", false, "disbursed"],
+    ["written_off", true, "written_off"],
+  ])("refreshes a %s loan when closed is %s", async (initial, closed, expected) => {
+    await db.pool.query("update loans set status = $1 where fineract_loan_id = 7", [initial]);
+    await addRepayment();
+    const { d, fineract } = setup();
+    fineract.getLoan.mockResolvedValue({ status: { closedObligationsMet: closed }, transactions: [] } as never);
+    await postRepayments(d);
+    expect((await db.pool.query("select status from loans where fineract_loan_id = 7")).rows[0].status).toBe(expected);
+    expect((await rows())[0].status).toBe("posted");
+  });
+
+  it("keeps a successful repayment posted if the loan refresh fails", async () => {
+    await addRepayment();
+    const { d, fineract } = setup();
+    fineract.getLoan.mockRejectedValue(new Error("unavailable"));
+    await postRepayments(d);
+    expect((await rows())[0].status).toBe("posted");
+    expect((await db.pool.query("select status from loans where fineract_loan_id = 7")).rows[0].status).toBe("disbursed");
+  });
+
+  it("posts a failed repayment after an operator retries it", async () => {
+    await addRepayment({ status: "failed" });
+    const id = Number((await rows())[0].id);
+    expect((await retryRepayment(db.pool, id)).changed).toBe(true);
+    const { d, fineract } = setup();
+    await postRepayments(d);
+    expect(fineract.repayLoan).toHaveBeenCalledTimes(1);
+    expect((await rows())[0].status).toBe("posted");
   });
 
   it("posts oldest first", async () => {

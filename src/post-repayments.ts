@@ -65,6 +65,15 @@ async function posted(d: PostDeps, r: Row, transactionId: number) {
     "update repayments set status = 'posted', fineract_transaction_id = $2, error = null, updated_at = now() where id = $1",
     [r.id, transactionId],
   );
+  // Booking succeeded; a failed status refresh must never retry the repayment.
+  try {
+    const loan = await d.fineract.getLoan(Number(r.fineract_loan_id));
+    if (loan.status?.closedObligationsMet) {
+      await d.pool.query("update loans set status = 'closed', updated_at = now() where fineract_loan_id = $1 and status = 'disbursed'", [r.fineract_loan_id]);
+    }
+  } catch {
+    console.warn(`Could not refresh status for loan ${r.fineract_loan_id} after repayment`);
+  }
 }
 
 async function postOne(d: PostDeps, r: Row, decimals: number, maxAttempts: number, backoff: number) {

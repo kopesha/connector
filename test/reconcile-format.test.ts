@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadReconcileConfig } from "../src/reconcile/config.js";
 import { ConfigError } from "../src/config.js";
-import { csvCell, toCsv, toJson, toText, type ReportMeta } from "../src/reconcile/format.js";
+import { csvCell, onlyProblems, toCsv, toJson, toText, type ReportMeta } from "../src/reconcile/format.js";
 import type { Report } from "../src/reconcile/types.js";
 import { Keypair } from "@kopesha/stellar";
 
@@ -85,6 +85,19 @@ describe("toJson", () => {
     expect(j).toMatchObject({ treasury: "GTREASURY", ignoredTopups: 1, glAccount: { code: "11000" } });
     expect(j.items).toHaveLength(3);
     expect(j.summary.byStatus.matched).toBe(1);
+  });
+});
+
+describe("onlyProblems", () => {
+  it("filters matched rows in JSON and CSV while preserving the full summary", () => {
+    const filtered = onlyProblems(report);
+    const json = JSON.parse(toJson(filtered, meta));
+    expect(json.summary).toEqual(report.summary);
+    expect(json.items).toHaveLength(2);
+    expect(json.items.every((item: { status: string }) => item.status !== "matched")).toBe(true);
+    expect(toCsv(filtered).split("\n").filter((line) => line.startsWith("matched,"))).toHaveLength(0);
+    expect(report.items).toHaveLength(3);
+    expect(onlyProblems({ ...report, items: [report.items[0]!] }).items).toEqual([]);
   });
 });
 

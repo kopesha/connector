@@ -1,5 +1,6 @@
 import { fetchInboundPayments, latestCursor, type Asset, type IncomingPayment, type Stellar } from "@kopesha/stellar";
 import type { Pool } from "./db/pool.js";
+import { SAVINGS_BIT } from "./savings.js";
 
 export const CURSOR_NAME = "treasury_payments";
 
@@ -42,6 +43,21 @@ async function raise(q: Q, kind: string, repaymentId: number, loanId: number | n
 export async function ingest(q: Q, d: Pick<ListenerDeps, "treasury" | "usdc">, p: IncomingPayment): Promise<boolean> {
   // the lender's own top ups from the issuer are not repayments
   if (p.assetCode === d.usdc.getCode() && p.from === d.usdc.getIssuer()) return false;
+
+  if (p.muxedId !== undefined && /^\d+$/.test(p.muxedId) && BigInt(p.muxedId) >= SAVINGS_BIT) {
+    const savingsId = BigInt(p.muxedId) - SAVINGS_BIT;
+    const { rows: accounts } = await q.query("select fineract_savings_id from savings_accounts where fineract_savings_id = $1 and muxed_address = $2", [savingsId.toString(), p.toMuxed]);
+    if (accounts[0] && p.assetCode === d.usdc.getCode() && p.assetIssuer === d.usdc.getIssuer()) {
+      const inserted = await q.query(`insert into savings_deposits (stellar_operation_id, stellar_tx_hash, fineract_savings_id, amount, paid_at)
+        values ($1,$2,$3,$4,$5) on conflict (stellar_operation_id) do nothing returning id`, [p.operationId, p.txHash, savingsId.toString(), p.amount, p.paidAt]);
+      return Boolean(inserted.rows[0]);
+    }
+    const { rows } = await q.query(`insert into repayments (stellar_operation_id, stellar_tx_hash, fineract_loan_id, muxed_id, source_account, asset_code, amount, paid_at, status)
+      values ($1,$2,null,$3,$4,$5,$6,$7,'parked') on conflict (stellar_operation_id) do nothing returning id`, [p.operationId, p.txHash, p.muxedId, p.from, p.assetCode, p.amount, p.paidAt]);
+    if (!rows[0]) return false;
+    await raise(q, accounts[0] ? "wrong_asset" : "unknown_savings", Number(rows[0].id), null, { muxedId: p.muxedId, txHash: p.txHash });
+    return true;
+  }
 
   let loanId: number | null = null;
   let status: "received" | "parked" = "parked";

@@ -86,6 +86,16 @@ Fineract has to be told where to send events. Register a `Web` webhook for the l
 http://<connector host>:3000/webhooks/fineract/<WEBHOOK_SECRET>/
 ```
 
+Savings deposits require Fineract 1.15 or later, which supports unique external IDs on
+savings transactions. The demo's default 1.12.1 image must be upgraded first. Set
+`SAVINGS_ENABLED=true` only after upgrading, set `SAVINGS_PAYMENT_TYPE_ID` to the
+institution's Fineract payment type for these deposits, and subscribe the webhook to
+`SAVINGSACCOUNT:ACTIVATE`. Activated USD savings accounts use the high bit of the
+Stellar muxed ID, so loan 5 and savings account 5 have different addresses. Deposits
+are posted with the Stellar operation ID as the Fineract transaction external ID;
+an uncertain response is checked by that ID before retrying. Amounts finer than two
+decimal places are marked failed for manual attention.
+
 Three things about Fineract's webhooks are easy to trip over:
 
 - The URL **must end in a slash** and cannot have a query string. That is why the secret is in the path.
@@ -231,7 +241,7 @@ Worth knowing before you rely on it:
 - Repayment amounts must be exact in the loan currency's decimals, otherwise they are parked.
 - `REPAYMENT` and `WRITEOFF` webhooks are stored and ignored. Repayments come from Stellar, and Fineract's
   repayment webhook can arrive without a loan id.
-- Savings accounts, write-offs and fiat cash-out through an anchor are not built.
+- Write-offs and fiat cash-out through an anchor are not built.
 
 ## Develop
 

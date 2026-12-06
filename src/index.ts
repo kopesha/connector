@@ -16,6 +16,7 @@ import { gather } from "./reconcile/gather.js";
 import { reconcile } from "./reconcile/engine.js";
 import { storeReconciliationRun } from "./reconcile/schedule.js";
 import { sendReconcileAlert } from "./reconcile/alert.js";
+import { createSavingsActivationHandler, postSavingsDeposits } from "./savings.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -56,6 +57,7 @@ const dispatcher = createDispatcher({
     "LOAN:APPROVE": createApprovedHandler(loanDeps),
     "LOAN:DISBURSE": createDisbursedHandler(payoutDeps),
     "LOAN:WRITEOFF": createWriteOffHandler({ pool, fineract }),
+    ...(config.savingsEnabled ? { "SAVINGSACCOUNT:ACTIVATE": createSavingsActivationHandler({ pool, fineract, treasury, addressTable: "stellar_client" }) } : {}),
   },
   log: (msg, extra) => app.log.warn(extra ?? {}, msg),
 });
@@ -73,6 +75,7 @@ const repayments = createLoop(
   async () => {
     await pollRepayments({ pool, stellar, treasury, usdc: loanDeps.usdc, startFrom: config.repayments.startFrom });
     await postRepayments({ pool, fineract });
+    if (config.savingsEnabled) await postSavingsDeposits({ pool, fineract, paymentTypeId: config.savingsPaymentTypeId! });
   },
   config.repayments.pollSeconds * 1000,
   (e) => app.log.error(e, "repayment poll failed"),

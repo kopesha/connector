@@ -43,7 +43,7 @@ describe.skipIf(!url)("database schema", () => {
       [schema],
     );
     expect(rows.map((r) => r.table_name)).toEqual(
-      ["exceptions", "loans", "payouts", "repayments", "schema_migrations", "stream_cursors", "webhook_events"].sort(),
+      ["exceptions", "loans", "payouts", "repayments", "savings_accounts", "savings_deposits", "schema_migrations", "stream_cursors", "webhook_events"].sort(),
     );
   });
 

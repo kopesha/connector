@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const deps = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 const life = /^(pre|post)?(install|publish|pack|prepare|prepublishOnly)$/i;
-const safeSource = value => /^(?:\^|~|>=?|<=?|=|\*|\d|latest|next|beta|alpha|rc)/.test(value) && !/(?:https?:|git|\.tgz|\/\/|file:|link:|workspace:)/i.test(value) || /^git\+https:\/\/github\.com\/kopesha\/[\w.-]+\.git#v[\w.-]+$/.test(value);
+const safeSource = value => /^(?!\s*$)[A-Za-z0-9*~^<>=|.\s_-]+$/.test(value) && !/\.tgz$/i.test(value) || /^git\+https:\/\/github\.com\/kopesha\/[\w.-]+\.git#v[\w.-]+$/.test(value);
 const testFile = path => /(^|\/)(__tests__|test|tests)\/|\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
 const clean = s => String(s).replace(/\bS[A-Z2-7]{55}\b|\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk_live_[A-Za-z0-9]{16,}|AKIA[A-Z0-9]{16})\b/g, '[redacted]').replace(/[\r\n%]/g, ' ').slice(0, 300);
 const parse = s => { try { return JSON.parse(s || '{}'); } catch { return {}; } };
@@ -60,6 +60,18 @@ export function inspect(files, actor = '') {
   return findings;
 }
 
+export function diffLines(diff) {
+  const added = [], removed = [];
+  let inHunk = false;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('@@ ')) { inHunk = true; continue; }
+    if (!inHunk) continue;
+    if (line.startsWith('+')) added.push(line.slice(1));
+    if (line.startsWith('-')) removed.push(line.slice(1));
+  }
+  return { added: added.join('\n'), removed: removed.join('\n') };
+}
+
 function git(...args) { return execFileSync('git', ['-C', 'pr', '-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 }); }
 function content(ref, path) { try { return git('cat-file', 'blob', `${ref}:${path}`); } catch { return ''; } }
 async function run() {
@@ -70,8 +82,7 @@ async function run() {
   for (let i = 0; i < raw.length - 1; i += 2) {
     const status = raw[i], path = raw[i + 1];
     const diff = git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--text', '--unified=0', base, head, '--', path);
-    const added = diff.split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1)).join('\n');
-    const removed = diff.split('\n').filter(l => l.startsWith('-') && !l.startsWith('---')).map(l => l.slice(1)).join('\n');
+    const { added, removed } = diffLines(diff);
     const before = status === 'A' ? '' : content(base, path), after = status === 'D' ? '' : content(head, path);
     const stats = git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--numstat', base, head, '--', path);
     files.push({ status, path, added, removed, before, after, size: Buffer.byteLength(after), binary: after.includes('\0') || stats.startsWith('-\t-\t'), mode: diff });

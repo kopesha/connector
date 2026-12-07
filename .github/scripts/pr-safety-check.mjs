@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { inspect } from './pr-safety.mjs';
+import { inspect, diffLines } from './pr-safety.mjs';
 
 const file = (path, extra = {}) => ({ path, status: 'M', before: '', after: '', added: '', removed: '', ...extra });
 const cases = [
@@ -73,4 +73,14 @@ test('blocks lifecycle script removal', () => {
 test('blocks workflow secret indexing', () => {
   const findings = inspect([file('.github/workflows/test.yml',{added:"run: echo ${{ secrets['TOKEN'] }}"})]);
   assert.ok(findings.some(f => f.rule === 'ci-danger'));
+});
+
+test('inspects added lines that start with plus signs', () => {
+  const diff = ['--- a/example','+++ b/example','@@ -0,0 +1 @@','+++secret'].join('\n');
+  assert.equal(diffLines(diff).added, '++secret');
+});
+
+test('blocks GitHub shorthand even when it starts with a digit', () => {
+  const after = JSON.stringify({dependencies:{example:'123/example'}});
+  assert.ok(inspect([file('package.json',{after})]).some(f => f.rule === 'dep-source'));
 });

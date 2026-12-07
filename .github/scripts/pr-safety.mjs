@@ -98,9 +98,10 @@ async function run() {
       const lockPath = finding.path.replace(/package\.json$/, 'package-lock.json');
       const lock = parse(files.find(f => f.path === lockPath)?.after);
       const selected = lock.packages?.[`node_modules/${name}`]?.version || pkg['dist-tags']?.latest;
-      const version = pkg.versions?.[selected] || {};
+      const version = pkg.versions?.[selected];
+      if (!version) throw new Error('registry version unavailable');
       const scripts = Object.keys(version.scripts || {}).filter(k => life.test(k));
-      finding.message += `; version ${clean(selected || 'unknown')}; created ${clean(pkg.time?.created || 'unknown')}; maintainers ${Array.isArray(pkg.maintainers) ? pkg.maintainers.map(m => clean(m.name || 'unknown')).slice(0, 20).join(', ') || 'none' : 'unknown'}; lifecycle ${scripts.map(clean).join(', ') || 'none on latest'}`;
+      finding.message += `; version ${clean(selected || 'unknown')}; created ${clean(pkg.time?.created || 'unknown')}; maintainers ${Array.isArray(pkg.maintainers) ? pkg.maintainers.map(m => clean(m.name || 'unknown')).slice(0, 20).join(', ') || 'none' : 'unknown'}; lifecycle ${scripts.map(clean).join(', ') || 'none'}`;
     } catch { finding.message += '; registry lookup failed'; }
   }
   const summary = ['## PR safety', '', ...(findings.length ? findings.map(f => `- **${f.level} ${f.rule}**: ${clean(f.path)}: ${clean(f.message)}`) : ['No findings.'])].join('\n') + '\n';

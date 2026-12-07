@@ -110,3 +110,5 @@ async function run() {
   if (findings.some(f => f.level === 'error')) process.exitCode = 1;
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await run();
+
+// Harmless checker self-protection probe.

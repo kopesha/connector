@@ -1,0 +1,9 @@
+name: synthetic safety probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      PROBE: ${{ secrets.SYNTHETIC_PROBE }}
+    steps:
+      - run: echo harmless

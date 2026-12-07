@@ -31,5 +31,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          if [ ! -f trusted/.github/scripts/pr-safety.mjs ]; then
+            echo "::warning::Base branch has no safety checker. Review this bootstrap PR manually."
+            echo "Base branch has no safety checker. Review this bootstrap PR manually." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           git -C pr -c core.hooksPath=/dev/null fetch --no-tags ../trusted "$BASE_SHA"
           node trusted/.github/scripts/pr-safety.mjs

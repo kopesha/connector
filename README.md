@@ -185,7 +185,7 @@ external id someone typed into Fineract, would otherwise be read as formulas by 
 
 ## When something goes wrong
 
-Nothing is lost when a step fails, and nothing is paid twice. Failures end up in the `exceptions` table:
+Check the `exceptions` table for problems that need operator attention:
 
 ```sql
 select kind, fineract_loan_id, detail, created_at from exceptions where status = 'open' order by id;
@@ -200,6 +200,8 @@ select kind, fineract_loan_id, detail, created_at from exceptions where status =
 | `payout_failed` | The network rejected the payout, usually an empty treasury | Fund the treasury. The payout is retried after 15 minutes with a new transaction |
 | `loan_not_found`, `disbursement_not_found`, `disbursement_reversed` | The event points at something Fineract does not have or has undone | Nothing was paid. Look at the loan |
 | `event_unreadable`, `event_failed` | An event that could not be understood, or kept failing | `detail` has the message |
+| `unknown_savings` | A payment to an unknown savings address | Refund it, or identify the account |
+| `savings_client_missing`, `savings_not_supported` | An activated account has no individual client, is not active, or is not in USD | Correct the account before retrying the event |
 | `unknown_loan` | A payment to a loan address this connector never issued | Refund it, or find the loan |
 | `wrong_asset` | A payment in something other than USDC | Refund it |
 | `unattributed_payment` | A payment to the plain treasury address, so no loan is known | Find who paid and credit them by hand |
@@ -212,7 +214,7 @@ Payments that are parked or failed are rows in `repayments`. To retry a failed o
 update repayments set status = 'received', post_attempts = 0, error = null, next_attempt_at = now() where id = 42;
 ```
 
-There is no screen for any of this yet, see [CONTRIBUTING](CONTRIBUTING.md) for where help is wanted.
+With `ADMIN_TOKEN` configured, `/admin` provides an exceptions page. Failed savings deposits are recorded in `savings_deposits`, rather than the exceptions table, and need separate operator review.
 
 ## Safety
 
@@ -239,9 +241,11 @@ Worth knowing before you rely on it:
 - One treasury account and one currency (USD in Fineract, USDC on Stellar).
 - Run one instance. It has not been tested with several.
 - Repayment amounts must be exact in the loan currency's decimals, otherwise they are parked.
-- `REPAYMENT` and `WRITEOFF` webhooks are stored and ignored. Repayments come from Stellar, and Fineract's
-  repayment webhook can arrive without a loan id.
-- Write-offs and fiat cash-out through an anchor are not built.
+- `REPAYMENT` webhooks are stored and ignored. Repayments come from Stellar, and Fineract's
+  repayment webhook can arrive without a loan id. Write-off webhooks update known loans and add a note.
+- Savings deposits are not matched by the reconciliation report. Review them separately in
+  `savings_deposits` and Fineract.
+- Fiat cash-out through an anchor is not built.
 
 ## Develop
 

@@ -89,3 +89,5 @@ create table stream_cursors (
   cursor     text not null,
   updated_at timestamptz not null default now()
 );
+
+-- Synthetic safety probe

@@ -32,6 +32,7 @@ jobs:
           node-version: 22
           cache: npm
       # installs @kopesha/fineract and @kopesha/stellar from GitHub
+      - run: node --test .github/scripts/pr-safety.test.mjs
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint

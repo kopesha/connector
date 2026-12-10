@@ -1,0 +1,55 @@
+# Dependency updates for the connector. See CONTRIBUTING.md for how they are reviewed.
+version: 2
+
+updates:
+  # npm packages from package.json and package-lock.json.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # minor and patch bumps arrive as one pull request, majors on their own
+      npm-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # @kopesha/fineract and @kopesha/stellar are installed from git tags
+      # (#v0.1.0), which Dependabot cannot read. Bump them by hand, see
+      # CONTRIBUTING.md.
+      - dependency-name: "@kopesha/fineract"
+      - dependency-name: "@kopesha/stellar"
+
+  # Actions used in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  # Base image in the Dockerfile (node:22-alpine).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      docker-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch

@@ -27,6 +27,23 @@ loan from approval to repayment on the Stellar testnet.
 - **Small commits** with a short message that says what changed.
 - **No secrets** in code, tests, logs or issues. Secret keys are read from the environment and never printed.
 
+## Dependency updates
+
+Dependabot watches the npm packages, the actions in `.github/workflows` and the `node:22-alpine` base
+image in the `Dockerfile`, and opens pull requests once a week (see `.github/dependabot.yml`). Minor and
+patch updates arrive as one pull request per ecosystem, a major version comes on its own, and
+`open-pull-requests-limit` keeps the open list short.
+
+Review an update like any other change: wait for `npm run typecheck && npm run lint && npm test`, the image
+build and the pr-safety check, read the `package-lock.json` or `Dockerfile` diff, and look up the upstream
+notes when the jump is more than a patch. Merge it once it is green.
+
+`@kopesha/fineract` and `@kopesha/stellar` are installed from git tags (`#v0.1.0`), which Dependabot
+cannot read. Bump them by hand when a new tag is cut: point the tag in `package.json` at the new release and
+run `npm install`. npm records the new commit in `package-lock.json` as `git+ssh://...`, and the pr-safety
+check only accepts `git+https://github.com/kopesha/...#<commit>`, so put the `git+https` form back in the
+lockfile, then run `npm ci` and the checks before committing both files.
+
 ## Adding to it
 
 - **A new event handler:** add a file in `src/handlers` returning a `Handler`, register it by `ENTITY:ACTION`
